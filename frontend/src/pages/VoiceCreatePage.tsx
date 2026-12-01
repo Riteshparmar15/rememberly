@@ -276,10 +276,28 @@ export function VoiceCreatePage({
           <div style={{ fontWeight: 600 }} aria-live="polite">
             {isListening
               ? `Listening in ${language}... Tap to stop`
-              : micDisabled
-                ? 'Voice capture unavailable — use manual text below'
-                : 'Tap microphone to speak'}
+              : isProcessing
+                ? 'Understanding your reminder...'
+                : micDisabled
+                  ? 'Voice capture unavailable — use manual text below'
+                  : 'Tap microphone to speak'}
           </div>
+
+          {isListening && (
+            <>
+              <div className="voice-waveform" aria-hidden="true">
+                <span className="voice-wave-bar" />
+                <span className="voice-wave-bar" />
+                <span className="voice-wave-bar" />
+                <span className="voice-wave-bar" />
+                <span className="voice-wave-bar" />
+              </div>
+              <div className="voice-recording-pill">
+                <span className="voice-recording-dot" aria-hidden="true" />
+                Recording · {language}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Error & Success Feedback */}

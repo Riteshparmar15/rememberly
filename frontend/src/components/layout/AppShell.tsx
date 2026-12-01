@@ -5,10 +5,12 @@ import {
   Home,
   ListChecks,
   Mic,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Settings,
-  UserCircle,
 } from 'lucide-react';
+import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useApp } from '../../app/AppContext';
 import { Button } from '../ui/Button';
@@ -23,73 +25,113 @@ const NAV_ITEMS = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
+function getInitials(name?: string | null): string {
+  if (!name) return 'ME';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function AppShell() {
   const navigate = useNavigate();
   const { settings } = useApp();
+  const [collapsed, setCollapsed] = useState(false);
+
+  const accountName = settings.googleAccount?.signedIn
+    ? settings.googleAccount.name
+    : 'Local Profile';
+  const accountSub = settings.googleAccount?.signedIn
+    ? settings.googleAccount.email
+    : 'Sign in for cloud sync';
 
   return (
     <div className="app-shell">
       {/* Desktop Sidebar */}
-      <aside className="app-sidebar" aria-label="Primary navigation">
-        <div className="brand">
-          <div className="brand__mark" aria-hidden="true">
-            R
+      <aside
+        className={`app-sidebar ${collapsed ? 'app-sidebar--collapsed' : ''}`}
+        aria-label="Primary navigation"
+      >
+        <div className="sidebar-top">
+          <div className="brand">
+            <div className="brand__mark" aria-hidden="true">
+              R
+            </div>
+            {!collapsed && (
+              <div className="brand__text">
+                <span className="brand__name">Rememberly</span>
+                <span className="brand__tag">Speak it. Save it. Remember it.</span>
+              </div>
+            )}
           </div>
-          <div>
-            <span className="brand__name">Rememberly</span>
-            <span className="brand__tag">Speak it. Save it.</span>
-          </div>
+
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
         </div>
 
-        <div style={{ marginTop: 'var(--space-5)', display: 'flex', gap: 'var(--space-2)' }}>
+        <div className="sidebar-actions">
           <Button
             variant="primary"
             size="md"
             fullWidth
             onClick={() => navigate('/create/voice')}
+            aria-label="Voice"
+            title="Speak a new reminder"
           >
             <Mic size={16} />
-            Voice
+            {!collapsed && <span>Speak Reminder</span>}
           </Button>
           <Button
             variant="secondary"
             size="md"
+            fullWidth
             onClick={() => navigate('/create/manual')}
             aria-label="Create manual reminder"
             title="Create manual reminder"
           >
             <Plus size={16} />
+            {!collapsed && <span>Manual Reminder</span>}
           </Button>
         </div>
 
         <nav className="sidebar-nav">
+          {!collapsed && <div className="sidebar-section-label">Workspace</div>}
           {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
+              title={collapsed ? label : undefined}
               className={({ isActive }) =>
                 `sidebar-link ${isActive ? 'sidebar-link--active' : ''}`
               }
             >
               <Icon size={18} />
-              <span>{label}</span>
+              {!collapsed && <span>{label}</span>}
             </NavLink>
           ))}
         </nav>
 
         <div className="sidebar-footer">
           <NavLink
-            to="/signin"
-            className={({ isActive }) =>
-              `sidebar-link ${isActive ? 'sidebar-link--active' : ''}`
-            }
+            to={settings.googleAccount?.signedIn ? '/settings' : '/signin'}
+            className="profile-card"
+            title={accountName}
           >
-            <UserCircle size={18} />
-            <span>
-              {settings.googleAccount?.signedIn
-                ? settings.googleAccount.name
-                : 'Sign in'}
-            </span>
+            <div className="profile-avatar" aria-hidden="true">
+              {getInitials(settings.googleAccount?.name)}
+            </div>
+            {!collapsed && (
+              <div className="profile-meta">
+                <div className="profile-name">{accountName}</div>
+                <div className="profile-sub">{accountSub}</div>
+              </div>
+            )}
           </NavLink>
         </div>
       </aside>

@@ -84,6 +84,61 @@
     animation: none;
     opacity: 0.45;
   }
+  .voice-wave-bar {
+    animation: none !important;
+    height: 12px !important;
+  }
+}
+
+.voice-waveform {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+}
+
+.voice-wave-bar {
+  width: 4px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--accent-primary);
+  animation: voiceWave 0.9s ease-in-out infinite;
+}
+
+.voice-wave-bar:nth-child(2) { animation-delay: 0.12s; }
+.voice-wave-bar:nth-child(3) { animation-delay: 0.24s; }
+.voice-wave-bar:nth-child(4) { animation-delay: 0.36s; }
+.voice-wave-bar:nth-child(5) { animation-delay: 0.48s; }
+
+@keyframes voiceWave {
+  0%, 100% {
+    height: 8px;
+    opacity: 0.5;
+  }
+  50% {
+    height: 24px;
+    opacity: 1;
+  }
+}
+
+.voice-recording-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.25rem 0.7rem;
+  border-radius: var(--radius-full);
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.voice-recording-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--status-danger);
 }
 
 .voice-banner {

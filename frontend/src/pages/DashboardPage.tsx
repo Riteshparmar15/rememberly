@@ -1,142 +1,244 @@
-import { CalendarClock, CheckCircle2, Mic, Plus } from 'lucide-react';
+import {
+  CalendarClock,
+  CheckCircle2,
+  Globe,
+  ListTodo,
+  Mic,
+  Plus,
+  Sun,
+} from 'lucide-react';
+import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../app/AppContext';
 import { Button } from '../components/ui/Button';
-import { EmptyState } from '../components/ui/EmptyState';
 import { ReminderCard } from '../components/ui/ReminderCard';
+import { addDaysToDateString, getNowInTimezone } from '../utils/dateTime';
+import './DashboardPage.css';
+
+function getGreetingForHour(hour: number): string {
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function formatReadableDate(dateStr: string, timezone: string): string {
+  try {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d, 12, 0));
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+    }).format(dt);
+  } catch {
+    return dateStr;
+  }
+}
 
 export function DashboardPage() {
   const navigate = useNavigate();
   const { reminders, toggleComplete, settings } = useApp();
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const nowParts = useMemo(
+    () => getNowInTimezone(settings.timezone),
+    [settings.timezone]
+  );
+  const todayStr = nowParts.date;
+  const tomorrowStr = useMemo(
+    () => addDaysToDateString(todayStr, 1),
+    [todayStr]
+  );
+
+  const greeting = getGreetingForHour(nowParts.hour);
+  const formattedDate = formatReadableDate(todayStr, settings.timezone);
+
   const activeReminders = reminders.filter((r) => r.status === 'active');
   const completedCount = reminders.filter((r) => r.status === 'completed').length;
-  const todayReminders = activeReminders.filter((r) => r.date === todayStr);
-  const upcomingReminders = activeReminders.filter((r) => r.date > todayStr).slice(0, 3);
+  const todayReminders = activeReminders
+    .filter((r) => r.date === todayStr)
+    .sort((a, b) => a.time.localeCompare(b.time));
+
+  const upcomingReminders = activeReminders
+    .filter((r) => r.date > todayStr)
+    .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
+    .slice(0, 5);
+
+  const groupedUpcoming = useMemo(() => {
+    const groups: Array<{ date: string; label: string; items: typeof upcomingReminders }> = [];
+    for (const item of upcomingReminders) {
+      let group = groups.find((g) => g.date === item.date);
+      if (!group) {
+        group = {
+          date: item.date,
+          label:
+            item.date === tomorrowStr
+              ? 'Tomorrow'
+              : formatReadableDate(item.date, settings.timezone),
+          items: [],
+        };
+        groups.push(group);
+      }
+      group.items.push(item);
+    }
+    return groups;
+  }, [upcomingReminders, tomorrowStr, settings.timezone]);
 
   return (
     <div className="stack-lg animate-in">
-      <div className="page-header">
+      {/* Header */}
+      <header className="dash-header">
         <div>
-          <h1 className="page-title">Dashboard</h1>
-          <p className="page-subtitle">
-            {activeReminders.length} active · {completedCount} completed · Default:{' '}
-            {settings.defaultLanguage}
+          <div className="dash-meta-row">
+            <span className="dash-date">{formattedDate}</span>
+            <Link
+              to="/settings"
+              className="dash-lang-pill"
+              title="Change default voice language"
+            >
+              <Globe size={12} />
+              <span>{settings.defaultLanguage}</span>
+            </Link>
+          </div>
+          <h1 className="dash-greeting" aria-label="Dashboard">
+            {greeting}
+          </h1>
+          <p className="dash-welcome">
+            Your day, organized one reminder at a time.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+        <div className="dash-cta-group">
           <Button variant="primary" onClick={() => navigate('/create/voice')}>
             <Mic size={16} />
             Speak Reminder
           </Button>
           <Button variant="secondary" onClick={() => navigate('/create/manual')}>
             <Plus size={16} />
-            Manual
+            Manual Reminder
           </Button>
         </div>
-      </div>
+      </header>
 
-      {/* Quick Summary Cards */}
-      <div className="grid-3">
-        <div className="card">
-          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', fontWeight: 600 }}>
-            TODAY
+      {/* Statistics Cards */}
+      <section className="dash-stats" aria-label="Reminder summary">
+        <div className="stat-card">
+          <div>
+            <div className="stat-card__label">TODAY</div>
+            <div className="stat-card__value">{todayReminders.length}</div>
+            <div className="stat-card__sub">Due today</div>
           </div>
-          <div style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, marginTop: 4 }}>
-            {todayReminders.length}
-          </div>
-          <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
-            Due today
+          <div className="stat-card__icon stat-card__icon--sage" aria-hidden="true">
+            <Sun size={20} />
           </div>
         </div>
 
-        <div className="card">
-          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', fontWeight: 600 }}>
-            ACTIVE TOTAL
+        <div className="stat-card">
+          <div>
+            <div className="stat-card__label">ACTIVE REMINDERS</div>
+            <div className="stat-card__value">{activeReminders.length}</div>
+            <div className="stat-card__sub">Pending tasks</div>
           </div>
-          <div style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, marginTop: 4 }}>
-            {activeReminders.length}
-          </div>
-          <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
-            Pending reminders
+          <div className="stat-card__icon stat-card__icon--neutral" aria-hidden="true">
+            <ListTodo size={20} />
           </div>
         </div>
 
-        <div className="card">
-          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', fontWeight: 600 }}>
-            COMPLETED
+        <div className="stat-card">
+          <div>
+            <div className="stat-card__label">COMPLETED</div>
+            <div className="stat-card__value">{completedCount}</div>
+            <div className="stat-card__sub">Finished tasks</div>
           </div>
-          <div style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, marginTop: 4, color: 'var(--accent-primary)' }}>
-            {completedCount}
-          </div>
-          <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
-            Finished tasks
+          <div className="stat-card__icon stat-card__icon--lavender" aria-hidden="true">
+            <CheckCircle2 size={20} />
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Today's Reminders */}
-      <section className="stack-md">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>Today</h2>
-          <Link to="/reminders" style={{ fontSize: 'var(--text-sm)', color: 'var(--accent-primary)', fontWeight: 600 }}>
-            View all
-          </Link>
-        </div>
+      {/* Two-Column Content */}
+      <div className="dash-columns">
+        {/* Today Section */}
+        <section aria-labelledby="today-heading">
+          <div className="dash-section-head">
+            <h2 id="today-heading" className="dash-section-title">
+              Today
+            </h2>
+            <Link to="/reminders" className="dash-section-link">
+              View all
+            </Link>
+          </div>
 
-        {todayReminders.length === 0 ? (
-          <EmptyState
-            icon={<CheckCircle2 size={24} />}
-            title="All clear for today"
-            description="You have no active reminders due today. Tap Speak Reminder to add one."
-            action={
-              <Button variant="soft" onClick={() => navigate('/create/voice')}>
-                <Mic size={16} />
-                Create with Voice
+          {todayReminders.length === 0 ? (
+            <div className="dash-empty-compact">
+              <p className="dash-empty-compact__title">
+                You're all clear for today.
+              </p>
+              <p className="dash-empty-compact__desc">
+                Take a breath. Nothing needs your attention right now.
+              </p>
+              <Button
+                variant="soft"
+                size="sm"
+                onClick={() => navigate('/create/voice')}
+                style={{ marginTop: 'var(--space-1)' }}
+              >
+                <Mic size={15} />
+                Create Reminder
               </Button>
-            }
-          />
-        ) : (
-          <div className="stack-sm">
-            {todayReminders.map((rem) => (
-              <ReminderCard
-                key={rem.id}
-                reminder={rem}
-                onToggleComplete={toggleComplete}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+            </div>
+          ) : (
+            <div className="stack-sm">
+              {todayReminders.map((rem) => (
+                <ReminderCard
+                  key={rem.id}
+                  reminder={rem}
+                  onToggleComplete={toggleComplete}
+                />
+              ))}
+            </div>
+          )}
+        </section>
 
-      {/* Upcoming Preview */}
-      <section className="stack-md">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>Upcoming</h2>
-          <Link to="/upcoming" style={{ fontSize: 'var(--text-sm)', color: 'var(--accent-primary)', fontWeight: 600 }}>
-            See schedule
-          </Link>
-        </div>
+        {/* Upcoming Section */}
+        <section aria-labelledby="upcoming-heading">
+          <div className="dash-section-head">
+            <h2 id="upcoming-heading" className="dash-section-title">
+              Upcoming
+            </h2>
+            <Link to="/upcoming" className="dash-section-link">
+              View Schedule
+            </Link>
+          </div>
 
-        {upcomingReminders.length === 0 ? (
-          <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', color: 'var(--text-secondary)' }}>
-            <CalendarClock size={20} />
-            <span>No upcoming reminders scheduled yet.</span>
-          </div>
-        ) : (
-          <div className="stack-sm">
-            {upcomingReminders.map((rem) => (
-              <ReminderCard
-                key={rem.id}
-                reminder={rem}
-                onToggleComplete={toggleComplete}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+          {groupedUpcoming.length === 0 ? (
+            <div className="dash-empty-compact">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+                <CalendarClock size={18} color="var(--text-muted)" />
+                <p className="dash-empty-compact__title">No upcoming reminders</p>
+              </div>
+              <p className="dash-empty-compact__desc">
+                Scheduled reminders for tomorrow and later will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="stack-sm">
+              {groupedUpcoming.map((group) => (
+                <div key={group.date} className="stack-sm">
+                  <div className="upcoming-group-label">{group.label}</div>
+                  {group.items.map((rem) => (
+                    <ReminderCard
+                      key={rem.id}
+                      reminder={rem}
+                      onToggleComplete={toggleComplete}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
