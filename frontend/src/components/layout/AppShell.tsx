@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useApp } from '../../app/AppContext';
 import { Button } from '../ui/Button';
+import { DueReminderWatcher } from '../ui/DueReminderWatcher';
 import './AppShell.css';
 
 const NAV_ITEMS = [
@@ -173,6 +174,8 @@ export function AppShell() {
       <main className="app-main">
         <Outlet />
       </main>
+
+      <DueReminderWatcher />
 
       {/* Mobile Bottom Navigation */}
       <nav className="app-bottom-nav" aria-label="Mobile navigation">

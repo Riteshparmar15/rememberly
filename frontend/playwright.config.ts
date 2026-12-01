@@ -19,6 +19,17 @@ export default defineConfig({
       name: 'chromium-mobile',
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
     },
+    {
+      name: 'google-chrome',
+      use: {
+        ...devices['Desktop Chrome'],
+        channel: 'chrome',
+        viewport: { width: 1280, height: 800 },
+        launchOptions: {
+          slowMo: 600,
+        },
+      },
+    },
   ],
   webServer: {
     command: 'npm run dev -- --port 4173 --bypass-lock',

@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:gmail": "node e2e/interactive-gmail-check.mjs"
   },
   "dependencies": {
     "firebase": "^13.4.0",
