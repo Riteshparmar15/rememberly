@@ -1,5 +1,11 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { INITIAL_REMINDERS } from '../data/sampleReminders';
+import {
+  defaultFirestoreAdapter,
+  mergeLocalAndCloudReminders,
+  type FirebaseUserProfile,
+  type FirestoreSyncAdapter,
+} from '../services/firebase/firestoreReminders';
 import {
   defaultGoogleTransport,
   syncReminderToGoogleCalendar,
@@ -18,12 +24,17 @@ import {
 } from '../services/storage/preferencesStorage';
 import type { AppSettings, DraftReminder, Reminder } from '../types/reminder';
 
+export type CloudSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
+
 interface AppContextValue {
   reminders: Reminder[];
   draftReminder: DraftReminder | null;
   settings: AppSettings;
   storageError: string | null;
   googleAccessToken: string | null;
+  firebaseUser: FirebaseUserProfile | null;
+  cloudSyncStatus: CloudSyncStatus;
+  cloudSyncError: string | null;
   setDraftReminder: (draft: DraftReminder | null) => void;
   addReminder: (draft: DraftReminder) => Reminder;
   updateReminder: (id: string, updates: Partial<Reminder>) => void;
@@ -36,18 +47,33 @@ interface AppContextValue {
     reminderId: string,
     transport?: GoogleCalendarTransport
   ) => Promise<CalendarSyncResult>;
+  syncNowWithFirestore: () => Promise<void>;
+  signOutAll: () => Promise<void>;
 }
 
 const SEED_FLAG_KEY = 'rememberly_seeded_v1';
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
-export function AppProvider({ children }: { children: React.ReactNode }) {
+export function AppProvider({
+  children,
+  firestoreAdapter = defaultFirestoreAdapter,
+}: {
+  children: React.ReactNode;
+  firestoreAdapter?: FirestoreSyncAdapter;
+}) {
   const [reminders, setReminders] = useState<Reminder[]>(INITIAL_REMINDERS);
+  const remindersRef = useRef<Reminder[]>(reminders);
+  remindersRef.current = reminders;
+
   const [draftReminder, setDraftReminder] = useState<DraftReminder | null>(null);
   const [settings, setSettings] = useState<AppSettings>(() => loadPreferences());
   const [storageError, setStorageError] = useState<string | null>(null);
   const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
+
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUserProfile | null>(null);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('idle');
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
 
   // Hydrate reminders from IndexedDB on mount
   useEffect(() => {
@@ -90,13 +116,79 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const persistReminder = (item: Reminder) => {
-    if (typeof indexedDB === 'undefined') return;
-    saveReminderToDb(item).catch((err) => {
-      setStorageError(
-        err instanceof Error ? err.message : 'Failed to save reminder locally.'
+  const syncWithCloudForUser = async (user: FirebaseUserProfile) => {
+    setCloudSyncStatus('syncing');
+    setCloudSyncError(null);
+    try {
+      const cloud = await firestoreAdapter.fetchReminders(user.uid);
+      const merged = mergeLocalAndCloudReminders(remindersRef.current, cloud);
+      setReminders(merged);
+
+      if (typeof indexedDB !== 'undefined') {
+        await replaceAllRemindersInDb(merged);
+      }
+
+      // Push any local-only reminders up to Firestore
+      const cloudIds = new Set(cloud.map((c) => c.id));
+      const localOnly = merged.filter((m) => !cloudIds.has(m.id));
+      for (const item of localOnly) {
+        await firestoreAdapter.saveReminder(user.uid, item);
+      }
+
+      setCloudSyncStatus('synced');
+    } catch (err) {
+      setCloudSyncStatus('error');
+      setCloudSyncError(
+        err instanceof Error ? err.message : 'Failed to sync with Firestore.'
       );
+    }
+  };
+
+  // Subscribe to Firebase Auth state if configured
+  useEffect(() => {
+    if (!firestoreAdapter.isConfigured()) return;
+
+    const unsubscribe = firestoreAdapter.onAuthChange((user) => {
+      setFirebaseUser(user);
+      if (user) {
+        setSettings((prev) => {
+          const next: AppSettings = {
+            ...prev,
+            googleAccount: {
+              signedIn: true,
+              name: user.name,
+              email: user.email,
+            },
+          };
+          savePreferences(next);
+          return next;
+        });
+        syncWithCloudForUser(user);
+      } else {
+        setCloudSyncStatus('idle');
+      }
     });
+
+    return unsubscribe;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firestoreAdapter]);
+
+  const persistReminder = (item: Reminder) => {
+    if (typeof indexedDB !== 'undefined') {
+      saveReminderToDb(item).catch((err) => {
+        setStorageError(
+          err instanceof Error ? err.message : 'Failed to save reminder locally.'
+        );
+      });
+    }
+    if (firebaseUser && firestoreAdapter.isConfigured()) {
+      firestoreAdapter.saveReminder(firebaseUser.uid, item).catch((err) => {
+        setCloudSyncStatus('error');
+        setCloudSyncError(
+          err instanceof Error ? err.message : 'Failed to sync reminder to Firestore.'
+        );
+      });
+    }
   };
 
   const addReminder = (draft: DraftReminder): Reminder => {
@@ -152,6 +244,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
       });
     }
+    if (firebaseUser && firestoreAdapter.isConfigured()) {
+      firestoreAdapter.deleteReminder(firebaseUser.uid, id).catch((err) => {
+        setCloudSyncStatus('error');
+        setCloudSyncError(
+          err instanceof Error ? err.message : 'Failed to delete reminder in Firestore.'
+        );
+      });
+    }
   };
 
   const importReminders = async (items: Reminder[]) => {
@@ -160,6 +260,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     setReminders(items);
     setStorageError(null);
+    if (firebaseUser && firestoreAdapter.isConfigured()) {
+      for (const item of items) {
+        await firestoreAdapter.saveReminder(firebaseUser.uid, item);
+      }
+    }
   };
 
   const updateSettings = (updates: Partial<AppSettings>) => {
@@ -191,6 +296,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return result;
   };
 
+  const syncNowWithFirestore = async () => {
+    if (!firebaseUser) return;
+    await syncWithCloudForUser(firebaseUser);
+  };
+
+  const signOutAll = async () => {
+    if (firestoreAdapter.isConfigured()) {
+      await firestoreAdapter.signOut();
+    }
+    setFirebaseUser(null);
+    setGoogleAccessToken(null);
+    setCloudSyncStatus('idle');
+    setCloudSyncError(null);
+    updateSettings({
+      googleAccount: null,
+      calendarConnected: false,
+    });
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -199,6 +323,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         settings,
         storageError,
         googleAccessToken,
+        firebaseUser,
+        cloudSyncStatus,
+        cloudSyncError,
         setDraftReminder,
         addReminder,
         updateReminder,
@@ -208,6 +335,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateSettings,
         setGoogleAccessToken,
         syncReminderToCalendar,
+        syncNowWithFirestore,
+        signOutAll,
       }}
     >
       {children}

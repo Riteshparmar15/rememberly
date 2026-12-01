@@ -4,19 +4,25 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../app/AppContext';
 import { Button } from '../components/ui/Button';
 import {
+  defaultFirestoreAdapter,
+  type FirestoreSyncAdapter,
+} from '../services/firebase/firestoreReminders';
+import {
   defaultGoogleTransport,
   type GoogleCalendarTransport,
 } from '../services/google/googleCalendar';
 
 interface SignInPageProps {
   googleTransport?: GoogleCalendarTransport;
+  firestoreAdapter?: FirestoreSyncAdapter;
 }
 
 export function SignInPage({
-  googleTransport = defaultGoogleTransport,
+  googleTransport,
+  firestoreAdapter = defaultFirestoreAdapter,
 }: SignInPageProps) {
   const navigate = useNavigate();
-  const { settings, updateSettings, setGoogleAccessToken } = useApp();
+  const { settings, updateSettings, setGoogleAccessToken, signOutAll } = useApp();
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -24,7 +30,22 @@ export function SignInPage({
     setError(null);
     setIsLoading(true);
     try {
-      const { account, accessToken } = await googleTransport.signIn();
+      if (!googleTransport && firestoreAdapter.isConfigured()) {
+        const user = await firestoreAdapter.signInWithGoogle();
+        updateSettings({
+          hasCompletedOnboarding: true,
+          googleAccount: {
+            signedIn: true,
+            name: user.name,
+            email: user.email,
+          },
+        });
+        navigate('/dashboard');
+        return;
+      }
+
+      const transport = googleTransport ?? defaultGoogleTransport;
+      const { account, accessToken } = await transport.signIn();
       setGoogleAccessToken(accessToken);
       updateSettings({
         hasCompletedOnboarding: true,
@@ -47,12 +68,10 @@ export function SignInPage({
   };
 
   const handleSignOut = async () => {
-    await googleTransport.signOut();
-    setGoogleAccessToken(null);
-    updateSettings({
-      googleAccount: null,
-      calendarConnected: false,
-    });
+    if (googleTransport) {
+      await googleTransport.signOut();
+    }
+    await signOutAll();
   };
 
   return (
@@ -161,7 +180,8 @@ export function SignInPage({
             >
               Continue without signing in
             </Button>
-            {!googleTransport.isConfigured() && (
+            {!firestoreAdapter.isConfigured() &&
+              !(googleTransport ?? defaultGoogleTransport).isConfigured() && (
               <p
                 style={{
                   margin: 0,

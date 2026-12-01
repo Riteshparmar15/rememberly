@@ -24,8 +24,12 @@ export function SettingsPage() {
     reminders,
     settings,
     storageError,
+    firebaseUser,
+    cloudSyncStatus,
+    cloudSyncError,
     updateSettings,
     importReminders,
+    syncNowWithFirestore,
   } = useApp();
 
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
@@ -252,6 +256,45 @@ export function SettingsPage() {
         {backupError && (
           <div role="alert" style={{ fontSize: 'var(--text-sm)', color: 'var(--status-danger)' }}>
             {backupError}
+          </div>
+        )}
+
+        {firebaseUser && (
+          <div
+            style={{
+              marginTop: 'var(--space-2)',
+              paddingTop: 'var(--space-3)',
+              borderTop: '1px solid var(--border-subtle)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 'var(--space-2)',
+            }}
+          >
+            <div style={{ fontSize: 'var(--text-sm)' }}>
+              <strong>Firestore Cloud Sync:</strong>{' '}
+              {cloudSyncStatus === 'syncing'
+                ? 'Syncing...'
+                : cloudSyncStatus === 'synced'
+                  ? `Synced (${firebaseUser.email})`
+                  : cloudSyncStatus === 'error'
+                    ? 'Sync error'
+                    : 'Ready'}
+              {cloudSyncError && (
+                <div style={{ color: 'var(--status-danger)', fontSize: 'var(--text-xs)' }}>
+                  {cloudSyncError}
+                </div>
+              )}
+            </div>
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={() => syncNowWithFirestore()}
+              disabled={cloudSyncStatus === 'syncing'}
+            >
+              Sync Now
+            </Button>
           </div>
         )}
       </div>
