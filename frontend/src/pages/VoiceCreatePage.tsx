@@ -64,11 +64,27 @@ export function VoiceCreatePage({
 
   useEffect(() => {
     let active = true;
-    speechProvider.getMicrophonePermission().then((state) => {
-      if (active) setPermissionState(state);
-    });
+    const refreshPermission = () => {
+      speechProvider.getMicrophonePermission().then((state) => {
+        if (active) setPermissionState(state);
+      });
+    };
+
+    refreshPermission();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshPermission();
+      }
+    };
+
+    window.addEventListener('focus', refreshPermission);
+    document.addEventListener('visibilitychange', handleVisibility);
+
     return () => {
       active = false;
+      window.removeEventListener('focus', refreshPermission);
+      document.removeEventListener('visibilitychange', handleVisibility);
       speechProvider.abort();
     };
   }, [speechProvider]);
@@ -242,10 +258,29 @@ export function VoiceCreatePage({
         {permissionState === 'denied' && (
           <div className="voice-banner voice-banner--danger" role="alert">
             <MicOff size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-            <span>
-              Microphone permission is blocked. Enable microphone access in your browser
-              settings to use voice, or type your reminder below.
-            </span>
+            <div className="stack-sm" style={{ flex: 1 }}>
+              <span>
+                Microphone permission is blocked. Enable microphone access in your browser
+                settings to use voice, or type your reminder below.
+              </span>
+              <div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setErrorMessage(null);
+                    speechProvider.getMicrophonePermission().then((state) => {
+                      setPermissionState(state);
+                      if (state !== 'denied') {
+                        startRecording();
+                      }
+                    });
+                  }}
+                >
+                  Check Microphone Again
+                </Button>
+              </div>
+            </div>
           </div>
         )}
 

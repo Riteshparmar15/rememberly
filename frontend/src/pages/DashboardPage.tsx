@@ -38,7 +38,14 @@ function formatReadableDate(dateStr: string, timezone: string): string {
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const { reminders, toggleComplete, settings } = useApp();
+  const {
+    reminders,
+    toggleComplete,
+    settings,
+    cloudSyncError,
+    firebaseUser,
+    syncNowWithFirestore,
+  } = useApp();
 
   const nowParts = useMemo(
     () => getNowInTimezone(settings.timezone),
@@ -119,6 +126,36 @@ export function DashboardPage() {
           </Button>
         </div>
       </header>
+
+      {/* Cloud Sync Error Banner (recoverable) */}
+      {cloudSyncError && (
+        <div
+          role="alert"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 'var(--space-2)',
+            padding: 'var(--space-3) var(--space-4)',
+            borderRadius: 'var(--radius-md)',
+            background: 'var(--status-danger-bg)',
+            color: 'var(--status-danger)',
+            fontSize: 'var(--text-sm)',
+          }}
+        >
+          <span>{cloudSyncError}</span>
+          {firebaseUser && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => syncNowWithFirestore()}
+            >
+              Retry Sync
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Statistics Cards */}
       <section className="dash-stats" aria-label="Reminder summary">

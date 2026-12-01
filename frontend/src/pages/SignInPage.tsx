@@ -22,9 +22,17 @@ export function SignInPage({
   firestoreAdapter = defaultFirestoreAdapter,
 }: SignInPageProps) {
   const navigate = useNavigate();
-  const { settings, updateSettings, setGoogleAccessToken, signOutAll } = useApp();
+  const {
+    settings,
+    cloudSyncError,
+    updateSettings,
+    setGoogleAccessToken,
+    signOutAll,
+  } = useApp();
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  const displayError = error || cloudSyncError;
 
   const handleGoogleSignIn = async () => {
     setError(null);
@@ -32,6 +40,10 @@ export function SignInPage({
     try {
       if (!googleTransport && firestoreAdapter.isConfigured()) {
         const user = await firestoreAdapter.signInWithGoogle();
+        if (!user) {
+          // Redirect flow started on mobile browser; page will reload after auth
+          return;
+        }
         updateSettings({
           hasCompletedOnboarding: true,
           googleAccount: {
@@ -112,7 +124,7 @@ export function SignInPage({
           </span>
         </div>
 
-        {error && (
+        {displayError && (
           <div
             role="alert"
             style={{
@@ -126,7 +138,7 @@ export function SignInPage({
             }}
           >
             <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-            <span>{error}</span>
+            <span>{displayError}</span>
           </div>
         )}
 

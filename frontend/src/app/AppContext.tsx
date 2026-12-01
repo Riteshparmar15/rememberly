@@ -144,9 +144,16 @@ export function AppProvider({
     }
   };
 
-  // Subscribe to Firebase Auth state if configured
+  // Subscribe to Firebase Auth state & complete any pending mobile redirect sign-in
   useEffect(() => {
     if (!firestoreAdapter.isConfigured()) return;
+
+    firestoreAdapter.completeRedirectSignIn?.().catch((err) => {
+      setCloudSyncStatus('error');
+      setCloudSyncError(
+        err instanceof Error ? err.message : 'Google Sign-In redirect failed.'
+      );
+    });
 
     const unsubscribe = firestoreAdapter.onAuthChange((user) => {
       setFirebaseUser(user);
@@ -166,6 +173,16 @@ export function AppProvider({
         syncWithCloudForUser(user);
       } else {
         setCloudSyncStatus('idle');
+        setSettings((prev) => {
+          if (!prev.googleAccount) return prev;
+          const next: AppSettings = {
+            ...prev,
+            googleAccount: null,
+            calendarConnected: false,
+          };
+          savePreferences(next);
+          return next;
+        });
       }
     });
 
