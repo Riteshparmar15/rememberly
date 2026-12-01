@@ -49,6 +49,8 @@ export function formatFirebaseAuthError(err: unknown): string {
       return 'This domain is not authorized in Firebase Authentication. Add it under Firebase Console → Authentication → Authorized domains.';
     case 'auth/network-request-failed':
       return 'Network error during sign-in. Check your internet connection and try again.';
+    case 'auth/missing-initial-state':
+      return 'Your browser blocked redirect storage (common in in-app browsers). Please open Rememberly in Safari or Chrome and try again.';
     case 'permission-denied':
       return 'Firestore permission denied. Please publish your Firestore Security Rules for authenticated users.';
     default:
@@ -112,12 +114,9 @@ export class FirebaseFirestoreAdapter implements FirestoreSyncAdapter {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
 
-    // On mobile browsers, signInWithRedirect is far more reliable than popups
-    if (isLikelyMobileBrowser()) {
-      await signInWithRedirect(services.auth, provider);
-      return null;
-    }
-
+    // Prefer signInWithPopup on both desktop and mobile: modern iOS Safari and
+    // Android Chrome block cross-origin sessionStorage in signInWithRedirect
+    // ("missing initial state"). Fall back to redirect only if popup is blocked.
     try {
       const result = await signInWithPopup(services.auth, provider);
       return {
