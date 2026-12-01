@@ -1,0 +1,18 @@
+# Dependencies & build outputs
+node_modules/
+frontend/node_modules/
+frontend/dist/
+api/*/bin/
+api/*/obj/
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+
+# Vercel & IDE
+.vercel/
+.vs/
+.vscode/
+*.user
+*.suo

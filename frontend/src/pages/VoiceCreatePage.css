@@ -1,0 +1,116 @@
+.voice-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+  text-align: center;
+}
+
+.voice-mic-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.voice-mic-ring {
+  position: absolute;
+  width: 92px;
+  height: 92px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--accent-primary);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.voice-mic-ring--active {
+  animation: voicePulse 1.6s var(--ease-out) infinite;
+}
+
+.voice-mic-btn {
+  position: relative;
+  z-index: 1;
+  width: 76px;
+  height: 76px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.voice-mic-btn:hover:not(:disabled) {
+  background: var(--accent-primary-hover);
+}
+
+.voice-mic-btn--listening {
+  background: var(--status-danger);
+}
+
+.voice-mic-btn--listening:hover:not(:disabled) {
+  background: #9b3730;
+}
+
+.voice-mic-btn:disabled {
+  background: var(--bg-muted);
+  color: var(--text-muted);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+@keyframes voicePulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-mic-ring--active {
+    animation: none;
+    opacity: 0.45;
+  }
+}
+
+.voice-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+.voice-banner--info {
+  background: var(--status-info-bg);
+  color: var(--status-info);
+}
+
+.voice-banner--warning {
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
+}
+
+.voice-banner--danger {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}
+
+.voice-banner--success {
+  background: var(--status-success-bg);
+  color: var(--status-success);
+}
